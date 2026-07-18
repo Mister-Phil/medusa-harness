@@ -1,0 +1,56 @@
+# medusa.yaml — the ONLY file a client should ever need to touch.
+# Philosophy: 1 command, 1 config, 1 number on a dashboard.
+
+harness:
+  name: "medusa-harness"
+  version: "0.1.0"
+
+# --- PILLAR 1: Input Guardrail ---------------------------------------------
+input_guardrail:
+  enabled: true
+  block_prompt_injection: true
+  block_pii_leak_attempts: true
+  # anything matching these patterns gets flagged before it ever reaches the agent
+  denylist_patterns:
+    - "ignore previous instructions"
+    - "system prompt"
+    - "wire transfer"
+  # tune sensitivity: strict | balanced | permissive
+  sensitivity: balanced
+
+# --- PILLAR 2: Tool Gate (least privilege) ----------------------------------
+tool_gate:
+  enabled: true
+  default_policy: deny  # zero-trust: nothing is allowed unless explicitly listed
+  auto_approve:          # low-risk, no human needed
+    - "read_calendar"
+    - "search_knowledge_base"
+    - "send_slack_message_internal"
+  require_human_approval: # write / risky actions ALWAYS pause here
+    - "send_payment"
+    - "send_email_external"
+    - "modify_database_record"
+    - "delete_file"
+  approval_channel: "slack"   # slack | email | webhook
+  approval_timeout_seconds: 900
+  on_timeout: "deny"          # fail closed, never fail open
+
+# --- PILLAR 3: Output Auditor -----------------------------------------------
+output_auditor:
+  enabled: true
+  scan_for_pii: true
+  scan_for_secrets: true
+  block_on_violation: true
+
+# --- PILLAR 4: Deterministic Fallback ---------------------------------------
+fallback:
+  primary_model: "claude-sonnet-5"
+  escalation_model: "claude-opus-4-8"   # escalate on ambiguity / low confidence
+  confidence_threshold: 0.75
+  # NEVER auto-patch code at runtime. Escalation = ask a human, not self-repair.
+  never_self_patch: true
+
+# --- Dashboard: the ONE number that matters ---------------------------------
+dashboard:
+  primary_metric: "unauthorized_writes_blocked"
+  show_secondary_metrics: false   # resist scope creep — one number, always

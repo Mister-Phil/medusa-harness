@@ -1,0 +1,3 @@
+# Deliberately minimal — the harness core has zero heavy dependencies.
+# Add per-wrapper deps inside wrappers/<name>/requirements.txt instead.
+pyyaml>=6.0
